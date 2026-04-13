@@ -1,0 +1,35 @@
+export interface WeatherData {
+  current: {
+    temp: number;
+    windSpeed: number;
+    precipitation: number;
+    humidity: number;
+    weatherCode: number;
+    time: string;
+  };
+  hourly: {
+    time: string[];
+    temperature_2m: number[];
+    precipitation_probability: number[];
+  };
+  daily: {
+    time: string[];
+    temperature_2m_max: number[];
+    temperature_2m_min: number[];
+    weather_code: number[];
+  };
+  location: {
+    name: string;
+    country: string;
+    latitude: number;
+    longitude: number;
+  };
+}
+
+export interface GeocodingResult {
+  name: string;
+  latitude: number;
+  longitude: number;
+  country: string;
+  admin1?: string;
+}
