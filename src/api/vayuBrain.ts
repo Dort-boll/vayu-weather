@@ -2,16 +2,22 @@ import { WeatherData } from "../types/weather";
 
 export function getVayuInsight(data: WeatherData): string {
   const temp = data.current.temp;
-  const rain = data.hourly.precipitation_probability[0];
+  const rainProb = data.hourly.precipitation_probability[0];
   const wind = data.current.windSpeed;
+  const humidity = data.current.humidity;
+  const isNight = new Date().getHours() > 18 || new Date().getHours() < 6;
 
-  if (rain > 70) return "🌧️ VAYU AGI predicts heavy rain. Don't forget your umbrella and stay dry!";
-  if (temp > 35) return "🔥 Extreme heat detected. VAYU AGI suggests staying hydrated and avoiding direct sunlight.";
-  if (temp < 10) return "🧥 It's quite chilly. VAYU AGI recommends a warm coat for your outdoor ventures.";
-  if (wind > 40) return "💨 High winds ahead. VAYU AGI advises caution if you're heading out.";
-  if (rain > 20 && rain <= 70) return "🌦️ Light showers possible. VAYU AGI suggests keeping a light jacket handy.";
+  // Advanced logic for "Powerful" insights
+  if (data.current.weatherCode >= 95) return "⚡ VAYU AGI Alert: Severe thunderstorm detected. Unplug sensitive electronics and stay indoors.";
+  if (rainProb > 80) return "🌧️ VAYU AGI Analysis: High probability of sustained rainfall. Waterproof gear is essential today.";
+  if (temp > 38) return "🥵 VAYU AGI Warning: Dangerous heat levels. Minimize outdoor exposure and prioritize hydration.";
+  if (temp < 0) return "❄️ VAYU AGI Notice: Sub-zero temperatures. Risk of frostbite; dress in multiple thermal layers.";
+  if (wind > 50) return "🌪️ VAYU AGI Caution: Gale-force winds. Secure loose outdoor items and avoid high-profile vehicles.";
+  if (humidity > 90 && temp > 25) return "🌡️ VAYU AGI Report: High humidity making it feel much warmer. Wear breathable fabrics.";
+  if (isNight && temp < 15) return "🌙 VAYU AGI Evening Update: Clear but cooling rapidly. A light jacket is recommended for night walks.";
+  if (rainProb > 30 && rainProb <= 80) return "🌦️ VAYU AGI Forecast: Intermittent showers expected. Keep an umbrella within reach.";
   
-  return "🌤️ Weather is stable. VAYU AGI confirms it's a great day for outdoor activities!";
+  return "🌤️ VAYU AGI Status: Atmospheric conditions are optimal. Enjoy the pleasant weather!";
 }
 
 export function getWeatherDescription(code: number): string {

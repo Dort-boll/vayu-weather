@@ -3,15 +3,59 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { CloudRain, Loader2, MapPin, History, X } from "lucide-react";
+import { CloudRain, Loader2, MapPin, History, X, Sun, Cloud, CloudLightning, Snowflake } from "lucide-react";
 import { SearchBar } from "./components/SearchBar";
 import { WeatherCard } from "./components/WeatherCard";
 import { Forecast } from "./components/Forecast";
 import { InsightPanel } from "./components/InsightPanel";
 import { getCityCoords, getWeather, getCityName } from "./api/weather";
 import { WeatherData } from "./types/weather";
+
+// Weather Overlay Component for Rain/Snow effects
+const WeatherOverlay = ({ type }: { type: "rain" | "snow" | "none" }) => {
+  const drops = useMemo(() => {
+    if (type === "none") return [];
+    return Array.from({ length: 30 }).map((_, i) => ({
+      id: i,
+      left: Math.random() * 100,
+      opacity: Math.random() * 0.4 + 0.1,
+      duration: type === "rain" ? Math.random() * 0.8 + 0.4 : Math.random() * 4 + 3,
+      delay: Math.random() * 5,
+      drift: type === "rain" ? 1 : -1
+    }));
+  }, [type]);
+
+  if (type === "none") return null;
+  
+  return (
+    <div className="fixed inset-0 pointer-events-none z-10 overflow-hidden">
+      {drops.map((drop) => (
+        <motion.div
+          key={drop.id}
+          initial={{ 
+            top: -20, 
+            left: `${drop.left}%`,
+            opacity: 0
+          }}
+          animate={{ 
+            top: "110%",
+            left: `${drop.left + drop.drift}%`,
+            opacity: drop.opacity
+          }}
+          transition={{ 
+            duration: drop.duration,
+            repeat: Infinity,
+            ease: "linear",
+            delay: drop.delay
+          }}
+          className={`absolute ${type === "rain" ? "w-[1px] h-6 bg-blue-200/30" : "w-2 h-2 bg-white/40 rounded-full blur-[1px]"}`}
+        />
+      ))}
+    </div>
+  );
+};
 
 export default function App() {
   const [weather, setWeather] = useState<WeatherData | null>(null);
@@ -23,38 +67,48 @@ export default function App() {
 
   // Load recent searches
   useEffect(() => {
-    const saved = localStorage.getItem("vayu_recent");
-    if (saved) setRecentSearches(JSON.parse(saved));
+    try {
+      const saved = localStorage.getItem("vayu_recent");
+      if (saved) setRecentSearches(JSON.parse(saved));
+    } catch (e) {
+      console.warn("Could not load recent searches from localStorage");
+    }
   }, []);
 
   const saveRecent = useCallback((city: string) => {
     setRecentSearches(prev => {
       const filtered = prev.filter(c => c.toLowerCase() !== city.toLowerCase());
       const updated = [city, ...filtered].slice(0, 5);
-      localStorage.setItem("vayu_recent", JSON.stringify(updated));
+      try {
+        localStorage.setItem("vayu_recent", JSON.stringify(updated));
+      } catch (e) {
+        console.warn("Could not save recent searches to localStorage");
+      }
       return updated;
     });
   }, []);
 
   const fetchWeather = async (city: string) => {
+    if (!city.trim()) return;
     setLoading(true);
     setError(null);
     try {
       const coords = await getCityCoords(city);
       if (!coords) {
-        setError("City not found. Please try another name.");
+        setError(`Could not find "${city}". Please check the spelling.`);
         setLoading(false);
         return;
       }
       const data = await getWeather(coords.latitude, coords.longitude, coords.name, coords.country);
       if (!data) {
-        setError("Failed to fetch weather data.");
+        setError("Weather service is currently unavailable. Please try again later.");
       } else {
         setWeather(data);
         saveRecent(coords.name);
       }
     } catch (err) {
-      setError("An unexpected error occurred.");
+      console.error("Fetch error:", err);
+      setError("Connection error. Please check your internet and try again.");
     } finally {
       setLoading(false);
     }
@@ -68,6 +122,12 @@ export default function App() {
 
     setIsLocating(true);
     setError(null);
+
+    const options = {
+      enableHighAccuracy: true,
+      timeout: 10000,
+      maximumAge: 0
+    };
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
@@ -87,15 +147,24 @@ export default function App() {
             setError("Failed to fetch weather for your location.");
           }
         } catch (err) {
-          setError("Error identifying your location.");
+          console.error("Location error:", err);
+          setError("Error identifying your location. Please try searching manually.");
         } finally {
           setIsLocating(false);
         }
       },
       (err) => {
-        setError("Location access denied.");
+        console.error("Geolocation error:", err);
+        if (err.code === 1) {
+          setError("Location access denied. Please enable location permissions.");
+        } else if (err.code === 3) {
+          setError("Location request timed out. Please try again.");
+        } else {
+          setError("Could not determine your location.");
+        }
         setIsLocating(false);
-      }
+      },
+      options
     );
   };
 
@@ -104,83 +173,151 @@ export default function App() {
   }, []);
 
   // Dynamic background based on weather code
-  const getBgColor = () => {
+  const getBgImage = useCallback(() => {
+    if (!weather) return "https://images.unsplash.com/photo-1601297183305-6df142704ea2?auto=format&fit=crop&w=1920&q=80";
+    const code = weather.current.weatherCode;
+    
+    // Clear sky
+    if (code === 0) return "https://images.unsplash.com/photo-1601297183305-6df142704ea2?auto=format&fit=crop&w=1920&q=80"; 
+    // Cloudy (Mainly clear, partly cloudy, overcast)
+    if (code >= 1 && code <= 3) return "https://images.unsplash.com/photo-1534088568595-a066f710b81f?auto=format&fit=crop&w=1920&q=80";
+    // Fog
+    if (code === 45 || code === 48) return "https://images.unsplash.com/photo-1487621167305-5d248087c724?auto=format&fit=crop&w=1920&q=80";
+    // Drizzle / Rain
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "https://images.unsplash.com/photo-1534274988757-a28bf1a57c17?auto=format&fit=crop&w=1920&q=80";
+    // Snow
+    if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) return "https://images.unsplash.com/photo-1483664852095-d6cc6870702d?auto=format&fit=crop&w=1920&q=80";
+    // Thunderstorm
+    if (code >= 95) return "https://images.unsplash.com/photo-1605727281914-50799961982c?auto=format&fit=crop&w=1920&q=80";
+    
+    return "https://images.unsplash.com/photo-1601297183305-6df142704ea2?auto=format&fit=crop&w=1920&q=80";
+  }, [weather]);
+
+  const getBgOverlay = useCallback(() => {
     if (!weather) return "from-blue-600/20 to-purple-600/20";
     const code = weather.current.weatherCode;
-    if (code === 0) return "from-orange-500/20 to-blue-400/20"; // Clear
+    if (code === 0) return "from-orange-500/20 to-blue-400/10"; // Clear
     if (code <= 3) return "from-blue-400/20 to-slate-500/20"; // Cloudy
-    if (code >= 51 && code <= 67) return "from-slate-700/30 to-blue-900/30"; // Rain
+    if (code >= 45 && code <= 48) return "from-slate-700/40 to-slate-900/40"; // Fog
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "from-slate-900/60 to-blue-900/40"; // Rain
     if (code >= 71 && code <= 86) return "from-blue-100/20 to-slate-400/20"; // Snow
+    if (code >= 95) return "from-purple-900/40 to-slate-900/60"; // Thunderstorm
     return "from-blue-600/20 to-purple-600/20";
+  }, [weather]);
+
+  const getWeatherType = () => {
+    if (!weather) return "none";
+    const code = weather.current.weatherCode;
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "rain";
+    if (code >= 71 && code <= 86) return "snow";
+    return "none";
+  };
+
+  const getWeatherIcon = () => {
+    if (!weather) return <CloudRain size={24} />;
+    const code = weather.current.weatherCode;
+    if (code === 0) return <Sun className="text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.4)]" size={24} />;
+    if (code >= 1 && code <= 3) return <Cloud className="text-blue-200 drop-shadow-[0_0_8px_rgba(191,219,254,0.4)]" size={24} />;
+    if (code === 45 || code === 48) return <div className="relative"><Cloud className="text-slate-400" size={24} /><div className="absolute inset-0 bg-white/20 blur-sm" /></div>;
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return <CloudRain className="text-blue-400 drop-shadow-[0_0_8px_rgba(96,165,250,0.4)]" size={24} />;
+    if (code >= 71 && code <= 86) return <Snowflake className="text-blue-100 drop-shadow-[0_0_8px_rgba(219,234,254,0.4)]" size={24} />;
+    if (code >= 95) return <CloudLightning className="text-purple-400 animate-pulse" size={24} />;
+    return <CloudRain size={24} />;
   };
 
   return (
     <div className="min-h-screen bg-[#0f172a] text-white selection:bg-white/20 overflow-x-hidden font-sans">
-      {/* Dynamic Background */}
-      <div className="fixed inset-0 z-0 transition-colors duration-1000">
-        <div className={`absolute inset-0 bg-gradient-to-br ${getBgColor()} transition-all duration-1000`} />
+      {/* Dynamic Background Image */}
+      <div className="fixed inset-0 z-0 overflow-hidden">
+        <AnimatePresence>
+          <motion.div
+            key={`${getBgImage()}-${weather?.location.name || 'initial'}`}
+            initial={{ opacity: 0, scale: 1.2 }}
+            animate={{ opacity: 1, scale: 1.1 }}
+            exit={{ opacity: 0, scale: 1.2 }}
+            transition={{ duration: 1.5, ease: "easeInOut" }}
+            className="absolute inset-0"
+          >
+            <div 
+              className="absolute inset-0 bg-cover bg-center bg-no-repeat animate-pulse-slow"
+              style={{ 
+                backgroundImage: `url(${getBgImage()})`,
+                filter: 'brightness(0.4) contrast(1.2)'
+              }}
+            />
+            <div className={`absolute inset-0 bg-gradient-to-br ${getBgOverlay()} backdrop-blur-[1px]`} />
+          </motion.div>
+        </AnimatePresence>
+        
         <motion.div 
           animate={{ 
             scale: [1, 1.2, 1],
-            opacity: [0.1, 0.15, 0.1]
+            opacity: [0.1, 0.2, 0.1],
+            x: [0, 50, 0],
+            y: [0, 30, 0]
           }}
-          transition={{ duration: 10, repeat: Infinity }}
-          className="absolute top-[-10%] left-[-10%] w-[60%] h-[60%] bg-blue-500/10 rounded-full blur-[120px]" 
+          transition={{ duration: 15, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute top-[-10%] left-[-10%] w-[70%] h-[70%] bg-blue-500/10 rounded-full blur-[120px]" 
         />
         <motion.div 
           animate={{ 
             scale: [1.2, 1, 1.2],
-            opacity: [0.1, 0.15, 0.1]
+            opacity: [0.1, 0.2, 0.1],
+            x: [0, -50, 0],
+            y: [0, -30, 0]
           }}
-          transition={{ duration: 12, repeat: Infinity }}
-          className="absolute bottom-[-10%] right-[-10%] w-[60%] h-[60%] bg-purple-500/10 rounded-full blur-[120px]" 
+          transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute bottom-[-10%] right-[-10%] w-[70%] h-[70%] bg-purple-500/10 rounded-full blur-[120px]" 
         />
       </div>
 
-      <main className="relative z-10 container mx-auto px-4 py-8 md:py-12 flex flex-col items-center">
+      {/* Weather Effects Overlay */}
+      <WeatherOverlay type={getWeatherType() as any} />
+
+      <main className="relative z-20 container mx-auto px-4 py-6 md:py-12 flex flex-col items-center min-h-screen max-w-6xl">
         {/* Header */}
-        <div className="w-full flex justify-between items-start mb-12">
+        <div className="w-full flex justify-between items-center mb-8 md:mb-12">
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
-            className="flex items-center gap-3"
+            className="flex items-center gap-2 md:gap-3"
           >
-            <div className="p-2 md:p-3 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-2xl">
-              <CloudRain className="text-blue-400" size={24} />
+            <div className="p-2 md:p-3 bg-white/10 backdrop-blur-3xl rounded-xl md:rounded-2xl border border-white/20 shadow-2xl">
+              {getWeatherIcon()}
             </div>
             <div>
-              <h1 className="text-2xl md:text-3xl font-black tracking-tighter">VAYU</h1>
-              <p className="text-[10px] text-white/40 font-bold tracking-[0.2em] uppercase">Weather</p>
+              <h1 className="text-xl md:text-3xl font-black tracking-tighter">VAYU</h1>
+              <p className="text-[8px] md:text-[10px] text-white/40 font-bold tracking-[0.2em] uppercase">Weather</p>
             </div>
           </motion.div>
 
           <motion.div 
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
-            className="flex bg-white/10 backdrop-blur-xl rounded-xl border border-white/10 p-1"
+            className="flex bg-white/10 backdrop-blur-3xl rounded-lg md:rounded-xl border border-white/10 p-1"
           >
             <button
               onClick={() => setUnit("C")}
-              className={`px-4 py-1.5 rounded-lg text-sm font-bold transition-all ${unit === "C" ? "bg-white text-slate-900 shadow-lg" : "text-white/60 hover:text-white"}`}
+              className={`px-3 md:px-4 py-1 md:py-1.5 rounded-md md:rounded-lg text-xs md:text-sm font-bold transition-all ${unit === "C" ? "bg-white text-slate-900 shadow-lg" : "text-white/60 hover:text-white"}`}
             >
               °C
             </button>
             <button
               onClick={() => setUnit("F")}
-              className={`px-4 py-1.5 rounded-lg text-sm font-bold transition-all ${unit === "F" ? "bg-white text-slate-900 shadow-lg" : "text-white/60 hover:text-white"}`}
+              className={`px-3 md:px-4 py-1 md:py-1.5 rounded-md md:rounded-lg text-xs md:text-sm font-bold transition-all ${unit === "F" ? "bg-white text-slate-900 shadow-lg" : "text-white/60 hover:text-white"}`}
             >
               °F
             </button>
           </motion.div>
         </div>
 
-        <SearchBar onSearch={fetchWeather} onLocate={handleLocate} isLocating={isLocating} />
+        <SearchBar onSearch={fetchWeather} onLocate={handleLocate} isLocating={isLocating} isLoading={loading} />
 
         {/* Recent Searches */}
         {recentSearches.length > 0 && !loading && !weather && (
           <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
             className="w-full max-w-md mb-12"
           >
             <div className="flex items-center gap-2 text-white/40 mb-4 px-2">
@@ -192,7 +329,7 @@ export default function App() {
                 <button
                   key={city}
                   onClick={() => fetchWeather(city)}
-                  className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-sm transition-all flex items-center gap-2"
+                  className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-sm transition-all flex items-center gap-2 backdrop-blur-md"
                 >
                   {city}
                 </button>
@@ -215,20 +352,33 @@ export default function App() {
           {loading ? (
             <motion.div
               key="loader"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex flex-col items-center gap-4 py-20"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              className="flex flex-col items-center justify-center gap-8 py-32 w-full"
             >
-              <Loader2 className="animate-spin text-white/40" size={48} />
-              <p className="text-white/40 font-medium">Analyzing atmospheric data...</p>
+              <div className="relative">
+                <motion.div
+                  animate={{ 
+                    scale: [1, 1.5, 1],
+                    opacity: [0.3, 0.6, 0.3]
+                  }}
+                  transition={{ duration: 2, repeat: Infinity }}
+                  className="absolute inset-0 bg-blue-500/30 rounded-full blur-2xl"
+                />
+                <Loader2 className="animate-spin text-white/60 relative z-10" size={64} />
+              </div>
+              <div className="text-center space-y-2">
+                <p className="text-2xl font-bold tracking-tight text-white/80">VAYU AGI is Thinking</p>
+                <p className="text-white/40 font-medium animate-pulse">Synchronizing with global atmospheric sensors...</p>
+              </div>
             </motion.div>
           ) : error ? (
             <motion.div
               key="error"
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="bg-red-500/10 backdrop-blur-xl border border-red-500/20 p-6 rounded-3xl text-red-400 font-medium flex items-center gap-3"
+              className="bg-red-500/10 backdrop-blur-3xl border border-red-500/20 p-6 rounded-3xl text-red-400 font-medium flex items-center gap-3 shadow-2xl"
             >
               <MapPin size={20} />
               {error}
@@ -236,11 +386,15 @@ export default function App() {
           ) : weather ? (
             <motion.div
               key="content"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="w-full"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="w-full space-y-8"
             >
-              <WeatherCard data={weather} unit={unit} />
+              <WeatherCard 
+                data={weather} 
+                unit={unit} 
+                onRefresh={() => fetchWeather(weather.location.name)} 
+              />
               <InsightPanel data={weather} />
               <Forecast data={weather} unit={unit} />
             </motion.div>
@@ -250,7 +404,7 @@ export default function App() {
         {/* Footer */}
         <footer className="mt-auto pt-20 pb-8 text-white/20 text-xs font-medium flex flex-col items-center gap-2">
           <div className="flex items-center gap-4">
-            <span>VAYU AGI v2.0</span>
+            <span>VAYU AGI v2.5</span>
             <span className="w-1 h-1 bg-white/20 rounded-full" />
             <span>Open-Meteo Data</span>
           </div>
@@ -260,4 +414,3 @@ export default function App() {
     </div>
   );
 }
-

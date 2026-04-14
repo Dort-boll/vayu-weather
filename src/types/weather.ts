@@ -6,6 +6,8 @@ export interface WeatherData {
     humidity: number;
     weatherCode: number;
     time: string;
+    visibility?: number;
+    uvIndex?: number;
   };
   hourly: {
     time: string[];
@@ -17,6 +19,7 @@ export interface WeatherData {
     temperature_2m_max: number[];
     temperature_2m_min: number[];
     weather_code: number[];
+    uv_index_max?: number[];
   };
   location: {
     name: string;

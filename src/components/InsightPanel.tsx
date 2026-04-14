@@ -13,6 +13,7 @@ export const InsightPanel: React.FC<InsightPanelProps> = ({ data }) => {
 
   return (
     <motion.div
+      key={data.current.time + data.location.name}
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       className="w-full max-w-2xl mx-auto p-6 bg-gradient-to-br from-indigo-500/20 to-purple-500/20 backdrop-blur-3xl border border-white/20 rounded-3xl shadow-2xl text-white mb-12"
