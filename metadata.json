@@ -1,5 +1,5 @@
 {
   "name": "VAYU WEATHER",
-  "description": "A pro-level weather application powered by VAYU AGI with a sleek glassmorphism UI.",
+  "description": "An advanced, high-precision weather intelligence platform powered by VAYU AGI, featuring real-time atmospheric analysis and a premium glassmorphism interface.",
   "requestFramePermissions": ["geolocation"]
 }

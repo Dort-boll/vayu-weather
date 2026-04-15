@@ -69,7 +69,7 @@ export async function getCityName(lat: number, lon: number): Promise<{ name: str
 export async function getWeather(lat: number, lon: number, locationName: string, country: string): Promise<WeatherData | null> {
   try {
     const res = await fetchWithTimeout(
-      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,precipitation,visibility&hourly=temperature_2m,precipitation_probability,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,uv_index_max&timezone=auto`
+      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl,precipitation,visibility&hourly=temperature_2m,precipitation_probability,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,uv_index_max&timezone=auto`
     );
     if (!res.ok) throw new Error(`Weather API error: ${res.status}`);
     let data;
@@ -82,7 +82,10 @@ export async function getWeather(lat: number, lon: number, locationName: string,
     return {
       current: {
         temp: data.current.temperature_2m,
+        apparentTemp: data.current.apparent_temperature,
         windSpeed: data.current.wind_speed_10m,
+        windDirection: data.current.wind_direction_10m,
+        pressure: data.current.pressure_msl,
         precipitation: data.current.precipitation,
         humidity: data.current.relative_humidity_2m,
         weatherCode: data.current.weather_code,
@@ -99,6 +102,8 @@ export async function getWeather(lat: number, lon: number, locationName: string,
         time: data.daily.time,
         temperature_2m_max: data.daily.temperature_2m_max,
         temperature_2m_min: data.daily.temperature_2m_min,
+        apparent_temperature_max: data.daily.apparent_temperature_max,
+        apparent_temperature_min: data.daily.apparent_temperature_min,
         weather_code: data.daily.weather_code,
         uv_index_max: data.daily.uv_index_max,
       },

@@ -1,7 +1,10 @@
 export interface WeatherData {
   current: {
     temp: number;
+    apparentTemp?: number;
     windSpeed: number;
+    windDirection?: number;
+    pressure?: number;
     precipitation: number;
     humidity: number;
     weatherCode: number;
@@ -18,6 +21,8 @@ export interface WeatherData {
     time: string[];
     temperature_2m_max: number[];
     temperature_2m_min: number[];
+    apparent_temperature_max?: number[];
+    apparent_temperature_min?: number[];
     weather_code: number[];
     uv_index_max?: number[];
   };

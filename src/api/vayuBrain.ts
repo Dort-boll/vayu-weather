@@ -5,15 +5,20 @@ export function getVayuInsight(data: WeatherData): string {
   const rainProb = data.hourly.precipitation_probability[0];
   const wind = data.current.windSpeed;
   const humidity = data.current.humidity;
+  const uv = data.current.uvIndex || 0;
+  const visibility = data.current.visibility || 10000;
   const isNight = new Date().getHours() > 18 || new Date().getHours() < 6;
 
   // Advanced logic for "Powerful" insights
   if (data.current.weatherCode >= 95) return "⚡ VAYU AGI Alert: Severe thunderstorm detected. Unplug sensitive electronics and stay indoors.";
+  if (uv > 8) return "☀️ VAYU AGI Warning: Very high UV levels. Seek shade and apply high-SPF sunscreen immediately.";
+  if (visibility < 1000) return "🌫️ VAYU AGI Caution: Extremely low visibility. Exercise extreme caution while driving or navigating.";
   if (rainProb > 80) return "🌧️ VAYU AGI Analysis: High probability of sustained rainfall. Waterproof gear is essential today.";
   if (temp > 38) return "🥵 VAYU AGI Warning: Dangerous heat levels. Minimize outdoor exposure and prioritize hydration.";
   if (temp < 0) return "❄️ VAYU AGI Notice: Sub-zero temperatures. Risk of frostbite; dress in multiple thermal layers.";
   if (wind > 50) return "🌪️ VAYU AGI Caution: Gale-force winds. Secure loose outdoor items and avoid high-profile vehicles.";
   if (humidity > 90 && temp > 25) return "🌡️ VAYU AGI Report: High humidity making it feel much warmer. Wear breathable fabrics.";
+  if (uv > 5 && uv <= 8) return "🧴 VAYU AGI Suggestion: Moderate to high UV levels. Sun protection is recommended during peak hours.";
   if (isNight && temp < 15) return "🌙 VAYU AGI Evening Update: Clear but cooling rapidly. A light jacket is recommended for night walks.";
   if (rainProb > 30 && rainProb <= 80) return "🌦️ VAYU AGI Forecast: Intermittent showers expected. Keep an umbrella within reach.";
   
